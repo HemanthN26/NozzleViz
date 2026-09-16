@@ -11,6 +11,21 @@ public class FlowInitializationEvent : UnityEvent<FlowInitializationData>
 
 public class FlowInitializationController : MonoBehaviour
 {
+    private const float PressureMinBar = 2.0f;
+    private const float PressureMaxBar = 5.0f;
+    private const float PressureDefaultBar = 2.0f;
+    private const float PressureStepBar = 0.2f;
+    private const float TemperatureMinK = 300f;
+    private const float TemperatureMaxK = 500f;
+    private const float TemperatureDefaultK = 300f;
+    private const float TemperatureStepK = 5f;
+    // Temporary Mach range based on current reference CFD dataset.
+    // Replace with final CEE specification when available.
+    private const float MachMin = 0.05f;
+    private const float MachMax = 0.30f;
+    private const float MachDefault = 0.07f;
+    private const float MachStep = 0.01f;
+
     [Header("Workflow Pages")]
     [SerializeField] private GameObject geometryPage;
     [SerializeField] private GameObject flowInitializationPopup;
@@ -42,6 +57,9 @@ public class FlowInitializationController : MonoBehaviour
     [Header("Actions")]
     [SerializeField] private Button startSimulationButton;
     [SerializeField] private Button closePopupButton;
+
+    [Header("Solver Request")]
+    [SerializeField] private SolverManager solverManager;
 
     [Header("Style")]
     [SerializeField] private Color inactiveCardColor = new Color(0.035f, 0.075f, 0.14f, 1f);
@@ -105,7 +123,21 @@ public class FlowInitializationController : MonoBehaviour
     public void StartSimulation()
     {
         RefreshValues();
+        if (solverManager != null)
+        {
+            solverManager.PrepareSolverRequest(OnSolverRequestSucceeded);
+            return;
+        }
 
+        Debug.LogError("FlowInitializationController missing SolverManager reference.");
+    }
+
+    private void OnSolverRequestSucceeded(SolverResponse response)
+    {
+        Debug.Log("[DASHBOARD TRACE] MainOverviewPage.SetActive(true) requested by FlowInitializationController.OnSolverRequestSucceeded\n" +
+            "Frame: " + Time.frameCount + "\n" +
+            "MainOverviewPage active before: " + (mainOverviewPage == null ? "missing" : mainOverviewPage.activeSelf + "/" + mainOverviewPage.activeInHierarchy) + "\n" +
+            Environment.StackTrace);
         SetActive(geometryPage, false);
         SetActive(flowInitializationPopup, false);
         SetActive(mainOverviewPage, true);
@@ -113,12 +145,17 @@ public class FlowInitializationController : MonoBehaviour
         onSimulationStarted?.Invoke(CurrentData);
     }
 
+    public FlowInitializationData GetCurrentInletConditions()
+    {
+        RefreshValues();
+        return CurrentData;
+    }
+
     private void ConfigureSliderRanges()
     {
-        ConfigureSlider(pressureSlider, 0.05f, 5.0f, 0.10f);
-        ConfigureSlider(temperatureSlider, 150f, 2500f, 300f);
-        ConfigureSlider(densitySlider, 0.02f, 15f, 1.225f);
-        ConfigureSlider(velocitySlider, 0f, 2000f, 120f);
+        ConfigureSlider(pressureSlider, PressureMinBar, PressureMaxBar, PressureDefaultBar);
+        ConfigureSlider(temperatureSlider, TemperatureMinK, TemperatureMaxK, TemperatureDefaultK);
+        ConfigureSlider(velocitySlider, MachMin, MachMax, MachDefault);
     }
 
     private void ConfigureSlider(Slider slider, float min, float max, float value)
@@ -138,7 +175,6 @@ public class FlowInitializationController : MonoBehaviour
     {
         AddSliderListener(pressureSlider);
         AddSliderListener(temperatureSlider);
-        AddSliderListener(densitySlider);
         AddSliderListener(velocitySlider);
 
         if (subsonicCardButton != null)
@@ -171,7 +207,6 @@ public class FlowInitializationController : MonoBehaviour
     {
         RemoveSliderListener(pressureSlider);
         RemoveSliderListener(temperatureSlider);
-        RemoveSliderListener(densitySlider);
         RemoveSliderListener(velocitySlider);
 
         if (subsonicCardButton != null)
@@ -230,24 +265,50 @@ public class FlowInitializationController : MonoBehaviour
 
     private void RefreshValues()
     {
+        float inletPressureBar = GetQuantizedSliderValue(pressureSlider, PressureDefaultBar, PressureStepBar);
+        float inletTemperature = GetQuantizedSliderValue(temperatureSlider, TemperatureDefaultK, TemperatureStepK);
+        float inletMach = GetQuantizedSliderValue(velocitySlider, MachDefault, MachStep);
+
         CurrentData = new FlowInitializationData
         {
-            pressureMpa = GetSliderValue(pressureSlider),
-            temperatureK = GetSliderValue(temperatureSlider),
+            inletMach = inletMach,
+            inletTemperature = inletTemperature,
+            inletPressureBar = inletPressureBar,
+
+            pressureMpa = inletPressureBar * 0.1f,
+            temperatureK = inletTemperature,
             densityKgPerM3 = GetSliderValue(densitySlider),
-            velocityMps = GetSliderValue(velocitySlider),
+            velocityMps = inletMach,
             regimeType = selectedRegime
         };
 
-        SetText(pressureValueText, $"{CurrentData.pressureMpa:0.00} MPa");
+        SetText(pressureValueText, $"{CurrentData.inletPressureBar:0.0} bar");
         SetText(temperatureValueText, $"{CurrentData.temperatureK:0} K");
         SetText(densityValueText, $"{CurrentData.densityKgPerM3:0.000} kg/m³");
-        SetText(velocityValueText, $"{CurrentData.velocityMps:0} m/s");
+        SetText(velocityValueText, $"{CurrentData.inletMach:0.00}");
+
+        Debug.Log("Inlet conditions updated: Mach=" + CurrentData.inletMach.ToString("0.00") +
+            ", Temperature=" + CurrentData.inletTemperature.ToString("0") +
+            "K, Pressure=" + CurrentData.inletPressureBar.ToString("0.0") + "bar");
     }
 
     private float GetSliderValue(Slider slider)
     {
         return slider == null ? 0f : slider.value;
+    }
+
+    private float GetQuantizedSliderValue(Slider slider, float fallback, float step)
+    {
+        if (slider == null)
+            return fallback;
+
+        float quantizedValue = Mathf.Round(slider.value / step) * step;
+        quantizedValue = Mathf.Clamp(quantizedValue, slider.minValue, slider.maxValue);
+
+        if (!Mathf.Approximately(slider.value, quantizedValue))
+            slider.SetValueWithoutNotify(quantizedValue);
+
+        return quantizedValue;
     }
 
     private void RefreshRegimeCards()

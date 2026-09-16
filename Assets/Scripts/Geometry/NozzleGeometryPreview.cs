@@ -3,13 +3,15 @@ using UnityEngine.UI;
 
 public class NozzleGeometryPreview : MaskableGraphic
 {
-    [Header("Geometry")]
-    [SerializeField] private float inletDiameter = 0.7f;
-    [SerializeField] private float throatDiameter = 0.25f;
-    [SerializeField] private float outletDiameter = 0.9f;
-    [SerializeField] private float convergingLength = 0.6f;
-    [SerializeField] private float divergingLength = 1.0f;
-    [SerializeField] private GeometryProfileType profileType = GeometryProfileType.SuperElliptical;
+    [Header("User Geometry")]
+    [SerializeField] private float outletDiameter = 10f;
+    [SerializeField] private float diffuserLength = 50f;
+    [SerializeField] private DiffuserProfileType diffuserProfile = DiffuserProfileType.Superelliptical;
+
+    [Header("Fixed Preview Geometry")]
+    [SerializeField] private float fixedInletDiameter;
+    [SerializeField] private float fixedThroatDiameter;
+    [SerializeField] private float fixedConvergingLength;
 
     [Header("Style")]
     [SerializeField] private Color nozzleFillColor = new Color(0.05f, 0.25f, 0.45f, 0.78f);
@@ -22,12 +24,12 @@ public class NozzleGeometryPreview : MaskableGraphic
 
     public void SetGeometry(NozzleGeometryData geometry)
     {
-        inletDiameter = geometry.inletDiameter;
-        throatDiameter = geometry.throatDiameter;
         outletDiameter = geometry.outletDiameter;
-        convergingLength = geometry.convergingLength;
-        divergingLength = geometry.divergingLength;
-        profileType = geometry.profileType;
+        diffuserLength = geometry.diffuserLength;
+        diffuserProfile = geometry.diffuserProfile;
+        fixedInletDiameter = geometry.inletDiameter > 0f ? geometry.inletDiameter : NozzleFixedGeometryConfig.InletDiameter;
+        fixedThroatDiameter = geometry.throatDiameter > 0f ? geometry.throatDiameter : NozzleFixedGeometryConfig.ThroatDiameter;
+        fixedConvergingLength = geometry.convergingLength > 0f ? geometry.convergingLength : NozzleFixedGeometryConfig.ConvergingLength;
         SetVerticesDirty();
     }
 
@@ -36,7 +38,10 @@ public class NozzleGeometryPreview : MaskableGraphic
         vh.Clear();
 
         Rect rect = GetPixelAdjustedRect();
-        float totalLength = Mathf.Max(convergingLength + divergingLength, 0.001f);
+        float inletDiameter = ResolveInletDiameter();
+        float throatDiameter = ResolveThroatDiameter();
+        float convergingLength = ResolveConvergingLength();
+        float totalLength = Mathf.Max(convergingLength + diffuserLength, 0.001f);
         float maxDiameter = Mathf.Max(inletDiameter, throatDiameter, outletDiameter, 0.001f);
         float throatX = Mathf.Lerp(rect.xMin, rect.xMax, convergingLength / totalLength);
         float verticalScale = rect.height * 0.42f / maxDiameter;
@@ -71,33 +76,50 @@ public class NozzleGeometryPreview : MaskableGraphic
 
     private float EvaluateDiameter(float axialLength)
     {
-        float totalLength = Mathf.Max(convergingLength + divergingLength, 0.001f);
+        float inletDiameter = ResolveInletDiameter();
+        float throatDiameter = ResolveThroatDiameter();
+        float convergingLength = ResolveConvergingLength();
+        float totalLength = Mathf.Max(convergingLength + diffuserLength, 0.001f);
 
         if (axialLength <= convergingLength)
         {
             float t = Mathf.InverseLerp(0f, Mathf.Max(convergingLength, 0.001f), axialLength);
-            return Mathf.Lerp(inletDiameter, throatDiameter, ShapeCurve(t, true));
+            return Mathf.Lerp(inletDiameter, throatDiameter, Smooth(t));
         }
 
-        float divergingT = Mathf.InverseLerp(convergingLength, totalLength, axialLength);
-        return Mathf.Lerp(throatDiameter, outletDiameter, ShapeCurve(divergingT, false));
+        float diffuserT = Mathf.InverseLerp(convergingLength, totalLength, axialLength);
+        return Mathf.Lerp(throatDiameter, outletDiameter, ShapeCurve(diffuserT));
     }
 
-    private float ShapeCurve(float t, bool converging)
+    private float ResolveInletDiameter()
+    {
+        return fixedInletDiameter > 0f ? fixedInletDiameter : NozzleFixedGeometryConfig.InletDiameter;
+    }
+
+    private float ResolveThroatDiameter()
+    {
+        return fixedThroatDiameter > 0f ? fixedThroatDiameter : NozzleFixedGeometryConfig.ThroatDiameter;
+    }
+
+    private float ResolveConvergingLength()
+    {
+        return fixedConvergingLength > 0f ? fixedConvergingLength : NozzleFixedGeometryConfig.ConvergingLength;
+    }
+
+    private float ShapeCurve(float t)
     {
         t = Mathf.Clamp01(t);
 
-        switch (profileType)
+        switch (diffuserProfile)
         {
-            case GeometryProfileType.SuperElliptical:
+            case DiffuserProfileType.Superelliptical:
                 return 1f - Mathf.Pow(1f - Mathf.Pow(t, 2.4f), 1f / 2.4f);
-            case GeometryProfileType.Elliptical:
-                return Mathf.Sin(t * Mathf.PI * 0.5f);
-            case GeometryProfileType.InverseSin:
-                return Mathf.Asin(t) / (Mathf.PI * 0.5f);
-            case GeometryProfileType.CubicHermite:
+            case DiffuserProfileType.Cosine:
+                return 0.5f * (1f - Mathf.Cos(Mathf.PI * t));
+            case DiffuserProfileType.Conical:
+                return t;
             default:
-                return Smooth(t);
+                return 1f - Mathf.Pow(1f - Mathf.Pow(t, 2.4f), 1f / 2.4f);
         }
     }
 

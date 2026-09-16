@@ -3,6 +3,10 @@ using System;
 [Serializable]
 public struct FlowInitializationData
 {
+    public float inletMach;
+    public float inletTemperature;
+    public float inletPressureBar;
+
     public float pressureMpa;
     public float temperatureK;
     public float densityKgPerM3;

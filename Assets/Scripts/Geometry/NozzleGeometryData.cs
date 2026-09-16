@@ -4,9 +4,12 @@ using UnityEngine;
 [Serializable]
 public struct NozzleGeometryData
 {
+    public float outletDiameter;
+    public float diffuserLength;
+    public DiffuserProfileType diffuserProfile;
+
     public float inletDiameter;
     public float throatDiameter;
-    public float outletDiameter;
     public float convergingLength;
     public float divergingLength;
     public GeometryProfileType profileType;

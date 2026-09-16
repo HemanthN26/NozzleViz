@@ -73,3 +73,28 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# Local Python/API temporary files
+.tmp_api_deps/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# NozzleViz backend-generated run data
+/Backend/runtime_runs/
+/Backend/warm_start/
+/Backend/backend_direct_*
+
+# Generated validation reports; keep validation Python scripts
+/Backend/validation/*.csv
+/Backend/validation/*.json
+
+# Duplicate/local solver copy
+/Backend/cd_nozzle_solver_v2 (1).py
+
+# Root solver-generated outputs
+/cd_nozzle_validation.*
+
+# Local IDE/test and temporary review directories
+/pythonProject1/
+/tmp/
