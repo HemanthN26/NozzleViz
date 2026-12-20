@@ -1,8 +1,8 @@
 # NozzleViz
 
-NozzleViz is a Unity application for designing a nozzle profile and inspecting simulated flow. Change the geometry to see the contour update in real time. In the later team build, submit a simulation or open a saved result to explore the flow in 2D and 3D.
+NozzleViz is a Unity application for exploring nozzle geometry. In this public prototype, you can change the nozzle dimensions or contour profile and see the shape update in real time.
 
-**This repository** contains my Unity geometry prototype. **[The integrated team build](https://github.com/HemanthN26/Team-NozzleViz/tree/hemanth-new)** connects the Unity interface to the Python CFD backend.
+In the later team version, we connected Unity to a Python CFD backend so users could run simulations, reopen saved results, and inspect flow fields in 2D and 3D.
 
 ## My contribution
 
@@ -33,13 +33,6 @@ https://github.com/user-attachments/assets/7f717759-a220-4424-ae48-07f61f91f98a
 
 Across three saved cases, nitrogen, water vapour, and methane, we reconstructed the display fields from the solver checkpoints and compared them with the values exported for Unity. Each case contained all **17,700 expected cells**, with unique cell IDs and **zero numerical difference** for the scalar values checked. This verifies the data export, not the physical accuracy of the CFD solution.
 
-## Run the geometry prototype
-
-1. Clone or download this repository.
-2. In Unity Hub, add the project folder containing `Assets`, `Packages`, and `ProjectSettings`.
-3. Open it with the Unity Editor version listed in `ProjectSettings/ProjectVersion.txt`.
-
-The geometry prototype does not require the Python backend. For simulation submission and saved CFD results, use the [integrated team build](https://github.com/HemanthN26/Team-NozzleViz/tree/hemanth-new).
 
 <details>
 <summary>Prototype screenshot: flow initialization</summary>
